@@ -19,3 +19,6 @@ data/
 *.dump
 # Production deployment files live outside this public repo.
 deploy/
+# Claude Code: personal settings (this public repo keeps project settings here too) and worktrees.
+.claude/settings.local.json
+.claude/worktrees/
