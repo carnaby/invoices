@@ -1,15 +1,28 @@
 'use client';
+import { useMutation } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { AppMark } from '@/components/ui';
+import { AppMark, Button, KeyIcon } from '@/components/ui';
+import { passkeyErrorMessage, signWithPasskey, usePasskeySupport } from '@/lib/passkey';
 import { trpc } from '@/lib/trpc';
 
 export default function LoginPage() {
   const router = useRouter();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const { client } = trpc.useUtils();
+  const passkeySupported = usePasskeySupport();
   const login = trpc.auth.login.useMutation({ onSuccess: () => router.push('/dashboard') });
+  const passkeyLogin = useMutation({
+    mutationFn: async () => {
+      const response = await signWithPasskey(await client.auth.passkeys.loginOptions.mutate());
+      return client.auth.passkeys.login.mutate({ response });
+    },
+    onSuccess: () => router.push('/dashboard'),
+  });
+  const pending = login.isPending || passkeyLogin.isPending;
+  const error = login.error?.message ?? (passkeyLogin.error && passkeyErrorMessage(passkeyLogin.error));
   const registration = trpc.auth.registrationEnabled.useQuery();
 
   return (
@@ -20,7 +33,7 @@ export default function LoginPage() {
         <p className="mb-6 text-sm text-muted">Prihláste sa do svojho účtu</p>
         <form
           className="space-y-4"
-          onSubmit={(e) => { e.preventDefault(); login.mutate({ username, password }); }}
+          onSubmit={(e) => { e.preventDefault(); passkeyLogin.reset(); login.mutate({ username, password }); }}
         >
           <input
             data-testid="username" value={username} onChange={(e) => setUsername(e.target.value)}
@@ -32,16 +45,33 @@ export default function LoginPage() {
             placeholder="Heslo" autoComplete="current-password"
             className="w-full rounded-xl border border-line bg-surface px-4 py-2.5 text-base outline-none sm:text-sm focus:border-accent focus:ring-2 focus:ring-accent/20"
           />
-          {login.error && (
-            <p data-testid="form-error" className="text-sm text-danger">{login.error.message}</p>
+          {error && (
+            <p data-testid="form-error" className="text-sm text-danger">{error}</p>
           )}
           <button
-            data-testid="submit" type="submit" disabled={login.isPending}
+            data-testid="submit" type="submit" disabled={pending}
             className="min-h-11 w-full rounded-xl bg-accent py-2.5 text-sm font-medium text-white transition hover:bg-accent-hover disabled:opacity-50"
           >
             Prihlásiť sa
           </button>
         </form>
+        {passkeySupported && (
+          <>
+            <div className="my-4 flex items-center gap-3 text-xs text-muted">
+              <span className="h-px flex-1 bg-line" />
+              alebo
+              <span className="h-px flex-1 bg-line" />
+            </div>
+            <Button
+              data-testid="passkey-login" type="button" variant="secondary" disabled={pending}
+              className="w-full sm:min-h-11"
+              onClick={() => { login.reset(); passkeyLogin.mutate(); }}
+            >
+              <KeyIcon size={18} />
+              Prihlásiť sa cez passkey
+            </Button>
+          </>
+        )}
         {registration.data === true && (
           <p className="mt-6 text-center text-sm text-muted">
             Nemáte účet?{' '}

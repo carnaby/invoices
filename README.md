@@ -10,7 +10,7 @@ Jednoduchá fakturačná aplikácia pre živnostníkov a malé firmy, navrhnutá
 - úhrady: čiastočné aj celé; úhrada nesmie presiahnuť sumu faktúry
 - zámok: uhradenú faktúru nemožno upraviť ani zmazať (odomkne ju „Zrušiť úhrady“); faktúra prenesená z iDokladu s uloženým originálnym PDF je zamknutá natrvalo a originál sa dá stiahnuť a posiela sa v e-maile namiesto vygenerovaného PDF
 - prehľad (dashboard)
-- prihlásenie s obmedzením neúspešných pokusov (5 z jednej IP a 30 na účet za 15 minút); registrácia nových účtov je v produkcii predvolene vypnutá
+- prihlásenie heslom alebo cez passkey (odtlačok, tvár, PIN; spravujú sa v Nastaveniach, heslo ostáva ako záloha) s obmedzením neúspešných pokusov (5 z jednej IP a 30 na účet za 15 minút); registrácia nových účtov je v produkcii predvolene vypnutá
 - responzívne rozhranie pre mobil a inštalovateľná PWA (service worker nič necachuje, bez pripojenia ukáže iba offline stránku)
 
 ## Stack
@@ -62,7 +62,7 @@ API číta `.env` z koreňa repa. Prehľad premenných:
 | `DATABASE_URL` | pripojenie k Postgres (predvolene lokálna dev DB) |
 | `APP_SECRET` | šifruje SMTP heslo; v produkcii povinný, aspoň 32 znakov, inak API neštartuje. Po zmene treba SMTP heslo v appke zadať znova |
 | `API_PORT` | port API (predvolene `3333`) |
-| `WEB_ORIGIN` | adresa webu, povolená v CORS (predvolene `http://localhost:3000`) |
+| `WEB_ORIGIN` | adresa webu, povolená v CORS (predvolene `http://localhost:3000`). Viažu sa na ňu aj passkey, preto to musí byť presná verejná `https` adresa: po zmene domény prestanú registrované passkey platiť a na IP adrese cez obyčajné `http` nefungujú |
 | `NEXT_PUBLIC_API_URL` | adresa API pre web; zapečie sa pri `next build` (v Dockeri build argument), predvolene `http://localhost:3333` |
 | `REGISTRATION_ENABLED` | `true`/`false` prepíše predvolenú hodnotu (otvorená mimo produkcie, zatvorená pri `NODE_ENV=production`) |
 | `NODE_ENV` | `production` (nastavené v obraze API) zapne `Secure` cookie a zatvorí registráciu |

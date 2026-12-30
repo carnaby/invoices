@@ -5,6 +5,7 @@ import { changePasswordSchema } from '@invoices/shared';
 import { Button, Card, Field, Input, Select, Textarea, CardTitle, LogoutIcon } from '@/components/ui';
 import { apiUrl, trpc } from '@/lib/trpc';
 import { useLogout } from '@/lib/use-logout';
+import { PasskeysCard } from './passkeys-card';
 
 type SettingsData = SettingsInput & { hasSmtpPassword: boolean; hasSignature: boolean };
 
@@ -258,6 +259,7 @@ export function SettingsForm({ initial }: { initial: SettingsData }) {
   return (
     <div className="max-w-3xl space-y-4 sm:space-y-6">
       <AccountCard />
+      <PasskeysCard />
 
       <Card>
         <CardTitle>Dodávateľ</CardTitle>
