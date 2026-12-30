@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  changePasswordSchema, contactInputSchema, invoiceInputSchema, registerSchema, sendEmailSchema,
+  addPasskeySchema, changePasswordSchema, contactInputSchema, deletePasskeySchema, invoiceInputSchema, passkeyNameSchema,
+  passkeyProofOptionsSchema, passkeyProofSchema, passkeyResponseSchema, registerSchema, renamePasskeySchema, sendEmailSchema,
 } from './schemas';
 
 describe('registerSchema', () => {
@@ -68,5 +69,43 @@ describe('changePasswordSchema', () => {
     expect(
       changePasswordSchema.safeParse({ currentPassword: '', newPassword: 'new-password123' }).success,
     ).toBe(false);
+  });
+});
+
+describe('passkey schemas', () => {
+  const id = '3f0c1d52-8f0e-4b5f-9d55-0f5b0c3c2a11';
+  const response = { id: 'abc', rawId: 'abc', type: 'public-key', response: { clientDataJSON: 'e30' } };
+
+  it('trims a name and refuses an empty one and one over 60 characters', () => {
+    expect(passkeyNameSchema.parse('  Laptop ')).toBe('Laptop');
+    expect(passkeyNameSchema.safeParse('   ').error?.issues[0].message).toBe('Zadajte názov passkey');
+    expect(passkeyNameSchema.safeParse('x'.repeat(60)).success).toBe(true);
+    expect(passkeyNameSchema.safeParse('x'.repeat(61)).error?.issues[0].message).toBe('Názov môže mať najviac 60 znakov');
+    expect(addPasskeySchema.safeParse({ name: '   ', response }).success).toBe(false);
+    expect(renamePasskeySchema.safeParse({ id, name: '   ' }).success).toBe(false);
+  });
+
+  it('keeps unknown fields of a browser response and refuses a malformed one', () => {
+    expect(passkeyResponseSchema.parse({ ...response, authenticatorAttachment: 'platform' })).toEqual({
+      ...response, authenticatorAttachment: 'platform', clientExtensionResults: {},
+    });
+    expect(passkeyResponseSchema.safeParse({ ...response, type: 'password' }).success).toBe(false);
+    expect(passkeyResponseSchema.safeParse({ ...response, id: '' }).success).toBe(false);
+    expect(passkeyResponseSchema.safeParse({ ...response, rawId: 'x'.repeat(1025) }).success).toBe(false);
+  });
+
+  it('a proof is a password or a passkey response and names its type', () => {
+    expect(passkeyProofSchema.safeParse({ type: 'password', password: 'password123' }).success).toBe(true);
+    expect(passkeyProofSchema.safeParse({ type: 'passkey', response }).success).toBe(true);
+    expect(passkeyProofSchema.safeParse({ password: 'password123' }).success).toBe(false);
+    expect(passkeyProofSchema.safeParse({ type: 'password', password: '' }).success).toBe(false);
+    expect(deletePasskeySchema.safeParse({ id }).success).toBe(false);
+  });
+
+  it('proof options for a delete name the passkey', () => {
+    expect(passkeyProofOptionsSchema.safeParse({ action: 'add' }).success).toBe(true);
+    expect(passkeyProofOptionsSchema.safeParse({ action: 'delete', id }).success).toBe(true);
+    expect(passkeyProofOptionsSchema.safeParse({ action: 'delete' }).success).toBe(false);
+    expect(passkeyProofOptionsSchema.safeParse({ action: 'delete', id: 'nope' }).success).toBe(false);
   });
 });
