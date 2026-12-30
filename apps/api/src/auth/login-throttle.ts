@@ -16,6 +16,7 @@ export class LoginThrottle {
   constructor(
     private readonly limits = LOGIN_LIMITS,
     private readonly now: () => number = Date.now,
+    private readonly reason = 'Príliš veľa neúspešných pokusov o prihlásenie.',
   ) {}
 
   /**
@@ -36,7 +37,7 @@ export class LoginThrottle {
       const minutes = Math.max(1, Math.ceil(waitMs / 60_000));
       throw new TRPCError({
         code: 'TOO_MANY_REQUESTS',
-        message: `Príliš veľa neúspešných pokusov o prihlásenie. Skúste to znova o ${minutes} min.`,
+        message: `${this.reason} Skúste to znova o ${minutes} min.`,
       });
     }
     this.prune(t);
@@ -83,5 +84,10 @@ export function ipKey(ip: string): string {
 
 export const loginThrottle = new LoginThrottle();
 
-/** Every request for passkey options writes a challenge row, so all of them count, also the successful ones. */
-export const passkeyOptionsThrottle = new LoginThrottle({ perIp: 30, perAccount: Infinity, windowMs: 15 * 60 * 1000 });
+/**
+ * `loginOptions` and `proofOptions` write a challenge row before anything is verified, so every call counts, also the
+ * successful ones. `addOptions` writes one too, but only after a proof, which `loginThrottle` limits.
+ */
+export const passkeyOptionsThrottle = new LoginThrottle(
+  { perIp: 30, perAccount: Infinity, windowMs: 15 * 60 * 1000 }, Date.now, 'Príliš veľa pokusov.',
+);
