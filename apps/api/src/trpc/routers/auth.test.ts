@@ -98,6 +98,19 @@ describe('auth.changePassword', () => {
     ).rejects.toMatchObject({ code: 'UNAUTHORIZED', message: 'Nesprávne aktuálne heslo' });
   });
 
+  it('shares the attempt limit with signing in and with the passkey proofs', async () => {
+    const { caller } = await registerAndAuthCaller();
+    const wrong = { currentPassword: 'wrong-password', newPassword: 'newpassword456' };
+    for (let i = 0; i < 5; i++) {
+      await expect(caller.auth.changePassword(wrong)).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    }
+    const blocked = { code: 'TOO_MANY_REQUESTS' };
+    await expect(caller.auth.changePassword({ ...wrong, currentPassword: 'password123' })).rejects.toMatchObject(blocked);
+    await expect(caller.auth.passkeys.addOptions({ proof: { type: 'password', password: 'password123' } }))
+      .rejects.toMatchObject(blocked);
+    await expect(caller.auth.login({ username: 'jozef', password: 'password123' })).rejects.toMatchObject(blocked);
+  });
+
   it('invalidates all other sessions but keeps the current one', async () => {
     const { ctx, caller, token: tokenA } = await registerAndAuthCaller();
     const tokenB = await createSession(db, ctx.userId!);

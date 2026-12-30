@@ -19,13 +19,16 @@ export class SoftAuthenticator {
 
   constructor(private readonly origin: string) {}
 
-  register(options: PublicKeyCredentialCreationOptionsJSON, opts: { origin?: string; uv?: boolean } = {}): PasskeyResponse {
+  register(
+    options: PublicKeyCredentialCreationOptionsJSON,
+    opts: { origin?: string; uv?: boolean; rpId?: string } = {},
+  ): PasskeyResponse {
     this.userHandle = options.user.id;
     const idLength = Buffer.alloc(2);
     idLength.writeUInt16BE(this.credentialId.length);
     const attested = Buffer.concat([Buffer.alloc(16), idLength, this.credentialId, this.coseKey()]);
     // Flags: user present (0x01), user verified (0x04), attested credential data (0x40).
-    const authData = this.authData(options.rp.id ?? this.rpId, opts.uv === false ? 0x41 : 0x45, attested);
+    const authData = this.authData(opts.rpId ?? options.rp.id ?? this.rpId, opts.uv === false ? 0x41 : 0x45, attested);
     const attestation = new Map<string, unknown>([['fmt', 'none'], ['attStmt', new Map()], ['authData', authData]]);
     return this.response({
       clientDataJSON: b64u(this.clientData('webauthn.create', options.challenge, opts.origin)),

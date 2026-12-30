@@ -231,10 +231,24 @@ describe('verification', () => {
     await expect(login(device)).resolves.toMatchObject({ user: { username: 'owner' } });
   });
 
-  it('add refuses a wrong origin and a user who was not verified', async () => {
+  it('login refuses a challenge that was issued for a proof or for a new passkey', async () => {
+    const caller = await signedIn((await createUser()).id);
+    const { device } = await addPasskey(caller);
+    const others = [
+      (await caller.auth.passkeys.proofOptions({ action: 'add' })).challenge,
+      (await caller.auth.passkeys.addOptions({ proof: withPassword })).challenge,
+    ];
+    for (const challenge of others) {
+      const { api } = visitor();
+      const options = await api.auth.passkeys.loginOptions();
+      await expect(api.auth.passkeys.login({ response: device.login({ ...options, challenge }) })).rejects.toMatchObject(REFUSED);
+    }
+  });
+
+  it('add refuses a wrong origin, a wrong RP ID and a user who was not verified', async () => {
     const caller = await signedIn((await createUser()).id);
     const device = new SoftAuthenticator(origin);
-    for (const opts of [{ origin: 'https://evil.example.com' }, { uv: false }]) {
+    for (const opts of [{ origin: 'https://evil.example.com' }, { rpId: 'evil.example.com' }, { uv: false }]) {
       const response = device.register(await caller.auth.passkeys.addOptions({ proof: withPassword }), opts);
       await expect(caller.auth.passkeys.add({ name: 'Laptop', response })).rejects.toMatchObject(NOT_CREATED);
     }

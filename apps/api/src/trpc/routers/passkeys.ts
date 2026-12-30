@@ -1,15 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import { TRPCError } from '@trpc/server';
-import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { users, type Db } from '@invoices/db';
 import {
   addPasskeySchema, deletePasskeySchema, passkeyProofOptionsSchema, passkeyProofSchema, passkeyResponseSchema,
   renamePasskeySchema, type PasskeyProof,
 } from '@invoices/shared';
 import { authedProcedure, publicProcedure, router } from '../trpc';
 import type { TrpcContext } from '../context';
-import { createSession, verifyUserPassword } from '../../auth/auth.service';
+import { createSession, findUser, verifyUserPassword } from '../../auth/auth.service';
 import { loginThrottle, passkeyOptionsThrottle } from '../../auth/login-throttle';
 import {
   creationOptions, loginOptions, proofOptions, verifyCreation, verifyLogin, verifyProof, type ProofAction,
@@ -20,19 +18,12 @@ import { deletePasskey, findUserPasskey, insertPasskey, listPasskeys, renamePass
 const refused = () =>
   new TRPCError({ code: 'UNAUTHORIZED', message: 'Passkey sa nepodarilo overiť. Skúste to znova alebo použite heslo.' });
 const notFound = () => new TRPCError({ code: 'NOT_FOUND', message: 'Passkey neexistuje' });
-const noSession = () => new TRPCError({ code: 'UNAUTHORIZED', message: 'Musíte byť prihlásený' });
 
 const toListItem = ({ id, name, createdAt, lastUsedAt }: Passkey) => ({ id, name, createdAt, lastUsedAt });
 
-async function findUser(db: Db, userId: string): Promise<{ id: string; username: string }> {
-  const [user] = await db.select({ id: users.id, username: users.username }).from(users).where(eq(users.id, userId));
-  if (!user) throw noSession();
-  return user;
-}
-
 function sessionToken(ctx: TrpcContext): string {
   const token = ctx.getSessionToken();
-  if (!token) throw noSession();
+  if (!token) throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Musíte byť prihlásený' });
   return token;
 }
 
