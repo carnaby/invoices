@@ -60,6 +60,21 @@ describe('LoginThrottle', () => {
     }
     expect(started).toBe(5);
   });
+
+  it('without a username counts only the IP, in the same counter as attempts with one', () => {
+    const { throttle } = setup();
+    for (let i = 0; i < 5; i++) throttle.begin('203.0.113.7', null);
+    expect(() => throttle.begin('203.0.113.7', null)).toThrow(expect.objectContaining({ code: 'TOO_MANY_REQUESTS' }));
+    expect(() => fail(throttle, '203.0.113.7')).toThrow(expect.objectContaining({ code: 'TOO_MANY_REQUESTS' }));
+    expect(() => throttle.begin('198.51.100.1', null)).not.toThrow();
+  });
+
+  it('a blocked account does not block attempts without a username', () => {
+    const { throttle } = setup();
+    for (let i = 0; i < 30; i++) fail(throttle, `203.0.113.${i}`);
+    expect(() => fail(throttle, '198.51.100.1')).toThrow();
+    expect(() => throttle.begin('198.51.100.1', null)).not.toThrow();
+  });
 });
 
 describe('ipKey', () => {
