@@ -32,25 +32,21 @@ const proofBinding = (sessionToken: string, use: ProofAction) =>
 const userHandle = (userId: string) => new Uint8Array(Buffer.from(userId.replaceAll('-', ''), 'hex'));
 
 /**
- * The challenge check for the library. The library turns every error into a refused response, so a database error is
- * kept here and thrown again after it: a failing database is a server error, never a refused passkey.
+ * Uses up the challenge the response was made for and returns it, or null when it is missing, expired, used, or was
+ * issued for something else. It comes before every other check, so any answer costs its challenge, also one with an
+ * unknown passkey. The library then compares the signed challenge with it.
  */
-function challengeCheck(db: Db, purpose: ChallengePurpose, binding: string) {
-  let failure: { error: unknown } | undefined;
-  return {
-    consume: async (challenge: unknown): Promise<boolean> => {
-      if (typeof challenge !== 'string') return false;
-      try {
-        return await consumeChallenge(db, challenge, purpose, binding);
-      } catch (error) {
-        failure = { error };
-        return false;
-      }
-    },
-    rethrow: () => {
-      if (failure) throw failure.error;
-    },
-  };
+async function takeChallenge(
+  db: Db, response: PasskeyResponse, purpose: ChallengePurpose, binding: string,
+): Promise<string | null> {
+  let challenge: unknown;
+  try {
+    ({ challenge } = JSON.parse(Buffer.from(String(response.response.clientDataJSON), 'base64url').toString('utf8')));
+  } catch {
+    return null;
+  }
+  if (typeof challenge !== 'string') return null;
+  return (await consumeChallenge(db, challenge, purpose, binding)) ? challenge : null;
 }
 
 /** The passkey that signed this challenge, or null for any reason to refuse it. Records the use of the passkey. */
@@ -60,17 +56,19 @@ async function verifyAssertion(
   use: { purpose: 'login' | 'proof'; binding: string; userId?: string },
 ): Promise<Passkey | null> {
   const { rpId, origin } = webauthnConfig();
+  const expectedChallenge = await takeChallenge(db, response, use.purpose, use.binding);
+  if (expectedChallenge === null) return null;
   const passkey = await findPasskeyByCredential(db, response.id);
   if (!passkey || (use.userId !== undefined && passkey.userId !== use.userId)) return null;
   const handle = response.response.userHandle;
-  if (handle != null && handle !== Buffer.from(userHandle(passkey.userId)).toString('base64url')) return null;
+  // Some authenticators send an empty handle instead of none when the request named the credentials.
+  if (handle != null && handle !== '' && handle !== Buffer.from(userHandle(passkey.userId)).toString('base64url')) return null;
 
-  const challenge = challengeCheck(db, use.purpose, use.binding);
   let newCounter: number;
   try {
     const result = await verifyAuthenticationResponse({
       response: response as unknown as AuthenticationResponseJSON,
-      expectedChallenge: challenge.consume,
+      expectedChallenge,
       expectedOrigin: origin,
       expectedRPID: rpId,
       requireUserVerification: true,
@@ -84,7 +82,6 @@ async function verifyAssertion(
     if (!result.verified) return null;
     newCounter = result.authenticationInfo.newCounter;
   } catch {
-    challenge.rethrow();
     return null;
   }
   return (await recordPasskeyUse(db, passkey.id, newCounter)) ? passkey : null;
@@ -148,11 +145,12 @@ export async function creationOptions(
 /** The credential the browser created for this session, or null for any reason to refuse it. */
 export async function verifyCreation(db: Db, sessionToken: string, response: PasskeyResponse): Promise<NewCredential | null> {
   const { rpId, origin } = webauthnConfig();
-  const challenge = challengeCheck(db, 'create', createBinding(sessionToken));
+  const expectedChallenge = await takeChallenge(db, response, 'create', createBinding(sessionToken));
+  if (expectedChallenge === null) return null;
   try {
     const result = await verifyRegistrationResponse({
       response: response as unknown as RegistrationResponseJSON,
-      expectedChallenge: challenge.consume,
+      expectedChallenge,
       expectedOrigin: origin,
       expectedRPID: rpId,
       requireUserVerification: true,
@@ -168,7 +166,6 @@ export async function verifyCreation(db: Db, sessionToken: string, response: Pas
       transports: Array.isArray(reported) ? TRANSPORTS.filter((t) => reported.includes(t)) : [],
     };
   } catch {
-    challenge.rethrow();
     return null;
   }
 }

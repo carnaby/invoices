@@ -135,7 +135,7 @@ export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export const passkeyNameSchema = z.string().trim().min(1, 'Zadajte názov passkey').max(60, 'Názov môže mať najviac 60 znakov')
   .regex(/^\P{Cc}*$/u, 'Názov obsahuje nepovolený znak');
 
-const credentialId = z.string().max(1024).regex(/^[A-Za-z0-9_-]+$/); // base64url
+const credentialId = z.string().max(1364).regex(/^[A-Za-z0-9_-]+$/); // base64url of at most 1023 bytes
 
 /** What the browser returns from a WebAuthn ceremony; the server library checks the inside. */
 export const passkeyResponseSchema = z
