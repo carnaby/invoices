@@ -95,7 +95,7 @@ describe('passkey schemas', () => {
     // Not base64url; the database would fail on a NUL character.
     expect(passkeyResponseSchema.safeParse({ ...response, id: `a${String.fromCharCode(0)}` }).success).toBe(false);
     expect(passkeyResponseSchema.safeParse({ ...response, rawId: 'a+b/c=' }).success).toBe(false);
-    expect(passkeyResponseSchema.safeParse({ ...response, rawId: 'x'.repeat(1025) }).success).toBe(false);
+    expect(passkeyResponseSchema.safeParse({ ...response, rawId: 'x'.repeat(1365) }).success).toBe(false);
   });
 
   it('a proof is a password or a passkey response and names its type', () => {

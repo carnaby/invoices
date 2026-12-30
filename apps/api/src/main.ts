@@ -29,6 +29,11 @@ async function bootstrap() {
     trpcExpress.createExpressMiddleware({
       router: appRouter,
       createContext: createContextFactory(db),
+      onError: ({ path, error }) => {
+        if (error.code !== 'INTERNAL_SERVER_ERROR') return;
+        // A failed query has the database's error as its cause; its own message holds the parameters.
+        console.error(`tRPC ${path}:`, error.cause?.cause ?? error.cause ?? error);
+      },
     }),
   );
   app.use('/files', createFilesRouter(db));

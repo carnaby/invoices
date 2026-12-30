@@ -297,11 +297,31 @@ describe('verification', () => {
     await expect(api.auth.passkeys.login({ response })).rejects.toMatchObject(REFUSED);
   });
 
+  it('accepts a missing or empty user handle', async () => {
+    const { device } = await addPasskey(await signedIn((await createUser()).id));
+    for (const userHandle of [undefined, null, '']) {
+      const { api } = visitor();
+      const response = device.login(await api.auth.passkeys.loginOptions());
+      response.response.userHandle = userHandle;
+      await expect(api.auth.passkeys.login({ response })).resolves.toMatchObject({ username: 'owner' });
+    }
+  });
+
+  it('a refused answer uses up its challenge, also with an unknown passkey', async () => {
+    const { device } = await addPasskey(await signedIn((await createUser()).id));
+    const { api } = visitor();
+    const options = await api.auth.passkeys.loginOptions();
+    await expect(api.auth.passkeys.login({ response: new SoftAuthenticator(origin).login(options) })).rejects.toMatchObject(REFUSED);
+    await expect(api.auth.passkeys.login({ response: device.login(options) })).rejects.toMatchObject(REFUSED);
+  });
+
   it('a response without a usable challenge is refused, not a server error', async () => {
     const { device } = await addPasskey(await signedIn((await createUser()).id));
     const { api } = visitor();
     const options = await api.auth.passkeys.loginOptions();
     const response = device.login({ ...options, challenge: 5 as never });
+    await expect(api.auth.passkeys.login({ response })).rejects.toMatchObject(REFUSED);
+    response.response.clientDataJSON = 'bm90IGpzb24';
     await expect(api.auth.passkeys.login({ response })).rejects.toMatchObject(REFUSED);
   });
 

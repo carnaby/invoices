@@ -48,7 +48,7 @@ function VerificationSheet({
   onProof: (proof: PasskeyProof) => Promise<void>;
   onClose: () => void;
 }) {
-  const { client } = trpc.useUtils();
+  const utils = trpc.useUtils();
   const formId = useId();
   const [password, setPassword] = useState('');
   const verify = useMutation({
@@ -58,9 +58,11 @@ function VerificationSheet({
     networkMode: 'always',
     mutationFn: async (method: PasskeyProof['type']) => {
       if (method === 'password') return onProof({ type: 'password', password });
-      const response = await signWithPasskey(await client.auth.passkeys.proofOptions.mutate(proofFor));
+      const response = await signWithPasskey(await utils.client.auth.passkeys.proofOptions.mutate(proofFor));
       return onProof({ type: 'passkey', response });
     },
+    // Also after an error: another tab may have deleted the passkey. A passkey used here has a new date of last use.
+    onSettled: () => utils.auth.passkeys.list.invalidate(),
   });
   const error = verify.error ? passkeyErrorMessage(verify.error) : verify.isIdle ? initialError : undefined;
 
@@ -219,7 +221,6 @@ export function AddPasskeyDialog({ canUsePasskey, onClose }: { canUsePasskey: bo
         initialError={error}
         onProof={async (proof) => {
           const options = await utils.client.auth.passkeys.addOptions.mutate({ proof });
-          utils.auth.passkeys.list.invalidate(); // a passkey used as the proof has a new date of last use
           create.reset();
           setVerified({ options, at: Date.now() });
         }}
@@ -288,13 +289,8 @@ export function DeletePasskeyDialog({
       submitLabel="Zmazať"
       submitVariant="danger"
       onProof={async (proof) => {
-        try {
-          await utils.client.auth.passkeys.delete.mutate({ id: passkey.id, proof });
-          onClose();
-        } finally {
-          // Also after an error: another tab may have deleted the passkey meanwhile.
-          utils.auth.passkeys.list.invalidate();
-        }
+        await utils.client.auth.passkeys.delete.mutate({ id: passkey.id, proof });
+        onClose();
       }}
       onClose={onClose}
     />
