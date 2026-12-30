@@ -62,7 +62,7 @@ function VerificationSheet({
       return onProof({ type: 'passkey', response });
     },
     // Also after an error: another tab may have deleted the passkey. A passkey used here has a new date of last use.
-    onSettled: () => utils.auth.passkeys.list.invalidate(),
+    onSettled: () => void utils.auth.passkeys.list.invalidate(),
   });
   const error = verify.error ? passkeyErrorMessage(verify.error) : verify.isIdle ? initialError : undefined;
 
@@ -202,7 +202,7 @@ export function AddPasskeyDialog({ canUsePasskey, onClose }: { canUsePasskey: bo
     },
     onSuccess: onClose,
     // Also after an error: the passkey may be stored although the answer got lost.
-    onSettled: () => utils.auth.passkeys.list.invalidate(),
+    onSettled: () => void utils.auth.passkeys.list.invalidate(),
     // The challenge may be used up, so any other failure than a cancelled prompt needs a new verification.
     onError: (e) => {
       if (!isPromptCancelled(e)) setVerified(null);
@@ -252,7 +252,7 @@ export function RenamePasskeyDialog({ passkey, onClose }: { passkey: PasskeyRef;
     networkMode: 'always',
     onSuccess: onClose,
     // Also after an error: another tab may have deleted the passkey meanwhile.
-    onSettled: () => utils.auth.passkeys.list.invalidate(),
+    onSettled: () => void utils.auth.passkeys.list.invalidate(),
   });
   return (
     <NameSheet

@@ -46,7 +46,7 @@ export function isPromptCancelled(e: unknown): boolean {
  * The server accepts a new passkey for 5 minutes after the verification and a prompt may stay open for 2. Later the
  * device would create a passkey that the server refuses, so the prompt is not opened at all.
  */
-export const VERIFICATION_VALID_MS = 3 * 60_000;
+export const VERIFICATION_VALID_MS = 2.5 * 60_000;
 export class VerificationExpiredError extends Error {}
 
 export function passkeyErrorMessage(e: unknown): string {
