@@ -7,12 +7,12 @@ import { createPasskey, defaultPasskeyName, isPromptCancelled, passkeyErrorMessa
 import { trpc } from '@/lib/trpc';
 import { Button, Field, Input, KeyIcon, Sheet } from './ui';
 
-type PasskeyRef = { id: string; name: string };
+export type PasskeyRef = { id: string; name: string };
 
 function ErrorLine({ message }: { message: string | undefined }) {
   if (!message) return null;
   return (
-    <p data-testid="passkey-error" className="mt-3 text-sm text-danger">
+    <p role="alert" data-testid="passkey-error" className="mt-3 text-sm text-danger">
       {message}
     </p>
   );
@@ -48,8 +48,11 @@ function VerificationSheet({
   const { client } = trpc.useUtils();
   const formId = useId();
   const [password, setPassword] = useState('');
-  // The password is not a mutation variable: those stay in the mutation cache after the dialog closes.
   const verify = useMutation({
+    // The function holds the password, so the mutation must not stay in the cache after the dialog closes.
+    gcTime: 0,
+    // Offline it fails with a message; the default would wait for a connection with the dialog locked.
+    networkMode: 'always',
     mutationFn: async (method: PasskeyProof['type']) => {
       if (method === 'password') return onProof({ type: 'password', password });
       const response = await signWithPasskey(await client.auth.passkeys.proofOptions.mutate(proofFor));
@@ -186,14 +189,14 @@ export function AddPasskeyDialog({ canUsePasskey, onClose }: { canUsePasskey: bo
   const [options, setOptions] = useState<PublicKeyCredentialCreationOptionsJSON | null>(null);
   const [name, setName] = useState(() => defaultPasskeyName(navigator.userAgent));
   const create = useMutation({
+    networkMode: 'always',
     mutationFn: async (creationOptions: PublicKeyCredentialCreationOptionsJSON) => {
       const response = await createPasskey(creationOptions);
       await utils.client.auth.passkeys.add.mutate({ name, response });
     },
-    onSuccess: () => {
-      utils.auth.passkeys.list.invalidate();
-      onClose();
-    },
+    onSuccess: onClose,
+    // Also after an error: the passkey may be stored although the answer got lost.
+    onSettled: () => utils.auth.passkeys.list.invalidate(),
     // The challenge may be used up, so any other failure than a cancelled prompt needs a new verification.
     onError: (e) => {
       if (!isPromptCancelled(e)) setOptions(null);
@@ -212,6 +215,7 @@ export function AddPasskeyDialog({ canUsePasskey, onClose }: { canUsePasskey: bo
         initialError={error}
         onProof={async (proof) => {
           const next = await utils.client.auth.passkeys.addOptions.mutate({ proof });
+          utils.auth.passkeys.list.invalidate(); // a passkey used as the proof has a new date of last use
           create.reset();
           setOptions(next);
         }}
@@ -240,6 +244,7 @@ export function RenamePasskeyDialog({ passkey, onClose }: { passkey: PasskeyRef;
   const utils = trpc.useUtils();
   const [name, setName] = useState(passkey.name);
   const rename = trpc.auth.passkeys.rename.useMutation({
+    networkMode: 'always',
     onSuccess: onClose,
     // Also after an error: another tab may have deleted the passkey meanwhile.
     onSettled: () => utils.auth.passkeys.list.invalidate(),

@@ -15,13 +15,15 @@ export default function LoginPage() {
   const passkeySupported = usePasskeySupport();
   const login = trpc.auth.login.useMutation({ onSuccess: () => router.push('/dashboard') });
   const passkeyLogin = useMutation({
+    networkMode: 'always',
     mutationFn: async () => {
       const response = await signWithPasskey(await client.auth.passkeys.loginOptions.mutate());
       return client.auth.passkeys.login.mutate({ response });
     },
     onSuccess: () => router.push('/dashboard'),
   });
-  const pending = login.isPending || passkeyLogin.isPending;
+  // Success counts too: the dashboard is still loading and a second tap would open another prompt.
+  const pending = login.isPending || login.isSuccess || passkeyLogin.isPending || passkeyLogin.isSuccess;
   const error = login.error?.message ?? (passkeyLogin.error && passkeyErrorMessage(passkeyLogin.error));
   const registration = trpc.auth.registrationEnabled.useQuery();
 
