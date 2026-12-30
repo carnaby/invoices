@@ -26,6 +26,13 @@ export async function verifyCredentials(db: Db, input: LoginInput) {
   return { id: user.id, username: user.username };
 }
 
+/** The signed-in user; refused like a missing session when the account is gone. */
+export async function findUser(db: Db, userId: string): Promise<{ id: string; username: string }> {
+  const [user] = await db.select({ id: users.id, username: users.username }).from(users).where(eq(users.id, userId));
+  if (!user) throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Musíte byť prihlásený' });
+  return user;
+}
+
 export async function createSession(db: Db, userId: string): Promise<string> {
   const token = randomBytes(32).toString('hex');
   const expiresAt = new Date(Date.now() + SESSION_TTL_DAYS * 24 * 60 * 60 * 1000);
