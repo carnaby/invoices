@@ -71,6 +71,7 @@ test('rename, then delete with a passkey', async ({ page }) => {
   await page.getByTestId('passkey-rename-name').fill('Nový názov');
   await page.getByTestId('confirm').click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByTestId('passkey-row')).toContainText('Nový názov');
   await page.reload();
   await expect(page.getByTestId('passkey-row')).toContainText('Nový názov');
 

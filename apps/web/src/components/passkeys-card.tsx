@@ -1,12 +1,12 @@
 'use client';
 import { useState } from 'react';
 import { formatDate, todayIso } from '@/lib/format';
-import { passkeyErrorMessage, usePasskeySupport } from '@/lib/passkey';
+import { usePasskeySupport } from '@/lib/passkey';
 import { trpc } from '@/lib/trpc';
-import { AddPasskeyDialog, DeletePasskeyDialog, RenamePasskeyDialog } from './passkey-dialogs';
+import { AddPasskeyDialog, DeletePasskeyDialog, RenamePasskeyDialog, type PasskeyRef } from './passkey-dialogs';
 import { Button, Card, CardTitle, EditIcon, PlusIcon, TrashIcon, cn } from './ui';
 
-type OpenDialog = { type: 'add' } | { type: 'rename' | 'delete'; passkey: { id: string; name: string } };
+type OpenDialog = { type: 'add' } | { type: 'rename' | 'delete'; passkey: PasskeyRef };
 
 const iconButton = 'rounded-lg p-2.5 text-subtle transition md:p-1.5';
 const day = (date: Date) => formatDate(todayIso(date));
@@ -28,7 +28,7 @@ export function PasskeysCard() {
       </p>
       {list.error && (
         <p data-testid="passkeys-error" className="mt-4 text-sm text-danger">
-          {passkeyErrorMessage(list.error)}
+          {list.error.data ? list.error.message : 'Zoznam sa nepodarilo načítať. Obnovte stránku.'}
         </p>
       )}
       {list.data && (
