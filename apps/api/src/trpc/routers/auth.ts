@@ -5,6 +5,7 @@ import { changePasswordSchema, loginSchema, registerSchema } from '@invoices/sha
 import { authedProcedure, publicProcedure, router } from '../trpc';
 import { isRegistrationEnabled } from '../../env';
 import { loginThrottle } from '../../auth/login-throttle';
+import { passkeysRouter } from './passkeys';
 import { changeUserPassword, createSession, destroySession, registerUser, verifyCredentials } from '../../auth/auth.service';
 
 export const authRouter = router({
@@ -41,4 +42,5 @@ export const authRouter = router({
   changePassword: authedProcedure.input(changePasswordSchema).mutation(async ({ ctx, input }) => {
     return changeUserPassword(ctx.db, ctx.userId, ctx.getSessionToken(), input);
   }),
+  passkeys: passkeysRouter,
 });

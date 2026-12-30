@@ -37,15 +37,18 @@ export async function destroySession(db: Db, token: string): Promise<void> {
   await db.delete(sessions).where(eq(sessions.tokenHash, hashToken(token)));
 }
 
+export async function verifyUserPassword(db: Db, userId: string, password: string): Promise<boolean> {
+  const [user] = await db.select().from(users).where(eq(users.id, userId));
+  return user ? argon2.verify(user.passwordHash, password) : false;
+}
+
 export async function changeUserPassword(
   db: Db,
   userId: string,
   currentToken: string | undefined,
   input: ChangePasswordInput,
 ): Promise<{ ok: true }> {
-  const [user] = await db.select().from(users).where(eq(users.id, userId));
-  const ok = user ? await argon2.verify(user.passwordHash, input.currentPassword) : false;
-  if (!ok) {
+  if (!(await verifyUserPassword(db, userId, input.currentPassword))) {
     throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Nesprávne aktuálne heslo' });
   }
   const passwordHash = await argon2.hash(input.newPassword, { type: argon2.argon2id });
