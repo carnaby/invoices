@@ -108,7 +108,7 @@ describe('auth.changePassword', () => {
     await expect(caller.auth.changePassword({ ...wrong, currentPassword: 'password123' })).rejects.toMatchObject(blocked);
     await expect(caller.auth.passkeys.addOptions({ proof: { type: 'password', password: 'password123' } }))
       .rejects.toMatchObject(blocked);
-    await expect(caller.auth.login({ username: 'jozef', password: 'password123' })).rejects.toMatchObject(blocked);
+    await expect(caller.auth.login({ username: 'owner', password: 'password123' })).rejects.toMatchObject(blocked);
   });
 
   it('invalidates all other sessions but keeps the current one', async () => {
