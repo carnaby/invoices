@@ -132,6 +132,36 @@ export const changePasswordSchema = z.object({
 });
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
+export const passkeyNameSchema = z.string().trim().min(1, 'Zadajte názov passkey').max(60, 'Názov môže mať najviac 60 znakov');
+
+/** What the browser returns from a WebAuthn ceremony; the server library checks the inside. */
+export const passkeyResponseSchema = z
+  .object({
+    id: z.string().min(1).max(1024),
+    rawId: z.string().min(1).max(1024),
+    type: z.literal('public-key'),
+    response: z.record(z.unknown()),
+    clientExtensionResults: z.record(z.unknown()).default({}),
+  })
+  .passthrough();
+
+/** Fresh verification before a passkey is added or deleted. */
+export const passkeyProofSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('password'), password: z.string().min(1, 'Zadajte aktuálne heslo') }),
+  z.object({ type: z.literal('passkey'), response: passkeyResponseSchema }),
+]);
+export type PasskeyProof = z.infer<typeof passkeyProofSchema>;
+
+/** What the proof is for: it is valid only for this action. */
+export const passkeyProofOptionsSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('add') }),
+  z.object({ action: z.literal('delete'), id: z.string().uuid() }),
+]);
+
+export const addPasskeySchema = z.object({ name: passkeyNameSchema, response: passkeyResponseSchema });
+export const renamePasskeySchema = z.object({ id: z.string().uuid(), name: passkeyNameSchema });
+export const deletePasskeySchema = z.object({ id: z.string().uuid(), proof: passkeyProofSchema });
+
 export const signatureUploadSchema = z.object({
   dataBase64: z.string().min(1).max(1_400_000, 'Obrázok môže mať max. 1 MB'),
   mimeType: z.enum(['image/png', 'image/jpeg']),
