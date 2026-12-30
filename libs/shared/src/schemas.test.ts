@@ -81,6 +81,7 @@ describe('passkey schemas', () => {
     expect(passkeyNameSchema.safeParse('   ').error?.issues[0].message).toBe('Zadajte názov passkey');
     expect(passkeyNameSchema.safeParse('x'.repeat(60)).success).toBe(true);
     expect(passkeyNameSchema.safeParse('x'.repeat(61)).error?.issues[0].message).toBe('Názov môže mať najviac 60 znakov');
+    expect(passkeyNameSchema.safeParse(`a${String.fromCharCode(0)}b`).success).toBe(false);
     expect(addPasskeySchema.safeParse({ name: '   ', response }).success).toBe(false);
     expect(renamePasskeySchema.safeParse({ id, name: '   ' }).success).toBe(false);
   });
@@ -91,6 +92,9 @@ describe('passkey schemas', () => {
     });
     expect(passkeyResponseSchema.safeParse({ ...response, type: 'password' }).success).toBe(false);
     expect(passkeyResponseSchema.safeParse({ ...response, id: '' }).success).toBe(false);
+    // Not base64url; the database would fail on a NUL character.
+    expect(passkeyResponseSchema.safeParse({ ...response, id: `a${String.fromCharCode(0)}` }).success).toBe(false);
+    expect(passkeyResponseSchema.safeParse({ ...response, rawId: 'a+b/c=' }).success).toBe(false);
     expect(passkeyResponseSchema.safeParse({ ...response, rawId: 'x'.repeat(1025) }).success).toBe(false);
   });
 
