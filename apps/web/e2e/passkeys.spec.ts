@@ -151,6 +151,23 @@ test('adding: a cancelled prompt can be retried, a failed creation needs a new v
   await expect(page.getByTestId('passkey-row')).toHaveCount(1);
 });
 
+test('adding: a verification that expired meanwhile must be repeated and creates nothing on the device', async ({ page }) => {
+  const { cdp, authenticatorId } = await addVirtualAuthenticator(page);
+  await registerAndLogin(page);
+  await openSettings(page);
+  await page.getByTestId('passkey-add').click();
+  await verifyWithPassword(page);
+  await expect(page.getByTestId('passkey-name')).toBeVisible();
+  await page.evaluate(() => {
+    const now = Date.now;
+    Date.now = () => now() + 4 * 60_000;
+  });
+  await page.getByTestId('passkey-create').click();
+  await expect(page.getByTestId('passkey-error')).toContainText('Overenie medzitým vypršalo');
+  await expect(page.getByTestId('passkey-proof-password')).toBeVisible();
+  expect((await cdp.send('WebAuthn.getCredentials', { authenticatorId })).credentials).toHaveLength(0);
+});
+
 test('without WebAuthn support the button is hidden', async ({ page }) => {
   await page.addInitScript(() => {
     delete (window as { PublicKeyCredential?: unknown }).PublicKeyCredential;

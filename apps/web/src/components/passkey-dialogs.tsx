@@ -3,7 +3,10 @@ import { useMutation } from '@tanstack/react-query';
 import type { PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/browser';
 import { useId, useState, type FormEvent } from 'react';
 import { passkeyNameSchema, type PasskeyProof } from '@invoices/shared';
-import { createPasskey, defaultPasskeyName, isPromptCancelled, passkeyErrorMessage, signWithPasskey } from '@/lib/passkey';
+import {
+  createPasskey, defaultPasskeyName, isPromptCancelled, passkeyErrorMessage, signWithPasskey, VERIFICATION_VALID_MS,
+  VerificationExpiredError,
+} from '@/lib/passkey';
 import { trpc } from '@/lib/trpc';
 import { Button, Field, Input, KeyIcon, Sheet } from './ui';
 
@@ -186,12 +189,13 @@ function NameSheet({
  */
 export function AddPasskeyDialog({ canUsePasskey, onClose }: { canUsePasskey: boolean; onClose: () => void }) {
   const utils = trpc.useUtils();
-  const [options, setOptions] = useState<PublicKeyCredentialCreationOptionsJSON | null>(null);
+  const [verified, setVerified] = useState<{ options: PublicKeyCredentialCreationOptionsJSON; at: number } | null>(null);
   const [name, setName] = useState(() => defaultPasskeyName(navigator.userAgent));
   const create = useMutation({
     networkMode: 'always',
-    mutationFn: async (creationOptions: PublicKeyCredentialCreationOptionsJSON) => {
-      const response = await createPasskey(creationOptions);
+    mutationFn: async ({ options, at }: NonNullable<typeof verified>) => {
+      if (Date.now() - at > VERIFICATION_VALID_MS) throw new VerificationExpiredError();
+      const response = await createPasskey(options);
       await utils.client.auth.passkeys.add.mutate({ name, response });
     },
     onSuccess: onClose,
@@ -199,12 +203,12 @@ export function AddPasskeyDialog({ canUsePasskey, onClose }: { canUsePasskey: bo
     onSettled: () => utils.auth.passkeys.list.invalidate(),
     // The challenge may be used up, so any other failure than a cancelled prompt needs a new verification.
     onError: (e) => {
-      if (!isPromptCancelled(e)) setOptions(null);
+      if (!isPromptCancelled(e)) setVerified(null);
     },
   });
   const error = create.error ? passkeyErrorMessage(create.error) : undefined;
 
-  if (!options) {
+  if (!verified) {
     return (
       <VerificationSheet
         title="Pridať passkey"
@@ -214,10 +218,10 @@ export function AddPasskeyDialog({ canUsePasskey, onClose }: { canUsePasskey: bo
         submitLabel="Pokračovať"
         initialError={error}
         onProof={async (proof) => {
-          const next = await utils.client.auth.passkeys.addOptions.mutate({ proof });
+          const options = await utils.client.auth.passkeys.addOptions.mutate({ proof });
           utils.auth.passkeys.list.invalidate(); // a passkey used as the proof has a new date of last use
           create.reset();
-          setOptions(next);
+          setVerified({ options, at: Date.now() });
         }}
         onClose={onClose}
       />
@@ -234,7 +238,7 @@ export function AddPasskeyDialog({ canUsePasskey, onClose }: { canUsePasskey: bo
       submitTestId="passkey-create"
       pending={create.isPending}
       error={error}
-      onSubmit={() => create.mutate(options)}
+      onSubmit={() => create.mutate(verified)}
       onClose={onClose}
     />
   );
@@ -278,7 +282,7 @@ export function DeletePasskeyDialog({
   return (
     <VerificationSheet
       title="Zmazať passkey?"
-      description={`Passkey „${passkey.name}“ sa už nebude dať použiť na prihlásenie. Ak ste zariadenie stratili, zmeňte aj heslo: odhlási to všetky ostatné zariadenia.`}
+      description={`Passkey „${passkey.name}“ sa už nebude dať použiť na prihlásenie. Zo zariadenia ho odstráňte v jeho správcovi hesiel. Ak ste zariadenie stratili, zmeňte aj heslo: odhlási to všetky ostatné zariadenia.`}
       proofFor={{ action: 'delete', id: passkey.id }}
       canUsePasskey={canUsePasskey}
       submitLabel="Zmazať"
