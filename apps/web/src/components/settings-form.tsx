@@ -104,6 +104,7 @@ function SavedIndicator({ show }: { show: boolean }) {
 
 function AccountCard() {
   const me = trpc.auth.me.useQuery();
+  const passkeys = trpc.auth.passkeys.list.useQuery();
   const logout = useLogout();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -177,6 +178,7 @@ function AccountCard() {
         {changed && (
           <span data-testid="password-changed" className="text-sm font-medium text-success">
             Heslo bolo zmenené
+            {!!passkeys.data?.length && '. Passkey ostávajú platné, skontrolujte ich zoznam.'}
           </span>
         )}
         {changePassword.isError && (
