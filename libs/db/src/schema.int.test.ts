@@ -1,7 +1,7 @@
 import { beforeAll, afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDb, truncateAll } from './testing';
 import { eq } from 'drizzle-orm';
-import { users, contacts, invoices, invoiceItems, invoiceOriginals, invoicePayments, settings } from './schema';
+import { users, contacts, invoices, invoiceItems, invoiceOriginals, invoicePayments, settings, userPasskeys } from './schema';
 import type { Db } from './client';
 
 let db: Db;
@@ -105,5 +105,16 @@ describe('schema', () => {
 
     await db.delete(invoices).where(eq(invoices.id, inv.id));
     expect(await db.select().from(invoiceOriginals)).toHaveLength(0);
+  });
+
+  it('passkeys cascade with their user and a credential id is unique', async () => {
+    const [owner] = await db.insert(users).values({ username: 'owner', passwordHash: 'x' }).returning();
+    const [other] = await db.insert(users).values({ username: 'other', passwordHash: 'x' }).returning();
+    const passkey = { credentialId: 'credential-1', publicKey: 'key', name: 'Laptop' };
+    const [stored] = await db.insert(userPasskeys).values({ ...passkey, userId: owner.id }).returning();
+    expect(stored).toMatchObject({ counter: 0, transports: [], lastUsedAt: null });
+    await expect(db.insert(userPasskeys).values({ ...passkey, userId: other.id })).rejects.toThrow();
+    await db.delete(users).where(eq(users.id, owner.id));
+    expect(await db.select().from(userPasskeys)).toHaveLength(0);
   });
 });

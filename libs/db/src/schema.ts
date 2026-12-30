@@ -1,5 +1,5 @@
 import {
-  pgTable, uuid, text, timestamp, date, numeric, integer, boolean,
+  pgTable, uuid, text, timestamp, date, numeric, integer, bigint, boolean,
   customType, uniqueIndex, index, check,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
@@ -19,6 +19,39 @@ export const sessions = pgTable('sessions', {
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** A WebAuthn credential that signs its user in. */
+export const userPasskeys = pgTable(
+  'user_passkeys',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    // base64url
+    credentialId: text('credential_id').notNull().unique(),
+    // COSE key, base64url
+    publicKey: text('public_key').notNull(),
+    counter: bigint('counter', { mode: 'number' }).notNull().default(0),
+    transports: text('transports').array().notNull().default([]),
+    name: text('name').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+  },
+  (t) => [index('user_passkeys_user_idx').on(t.userId)],
+);
+
+/** Outstanding WebAuthn challenges, deleted when used. Only hashes are stored. */
+export const webauthnChallenges = pgTable(
+  'webauthn_challenges',
+  {
+    challengeHash: text('challenge_hash').primaryKey(),
+    purpose: text('purpose', { enum: ['login', 'proof', 'create'] }).notNull(),
+    // Hash of who may use the challenge and for what: a browser nonce or a session, and the action.
+    bindingHash: text('binding_hash').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('webauthn_challenges_expires_idx').on(t.expiresAt)],
+);
 
 export const contacts = pgTable(
   'contacts',
