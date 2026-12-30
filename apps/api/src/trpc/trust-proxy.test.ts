@@ -56,3 +56,28 @@ describe('session cookie', () => {
     expect((await run()).set).toMatchObject({ secure: false });
   });
 });
+
+describe('passkey nonce cookie', () => {
+  const run = async () => {
+    const res = { cookie: vi.fn(), clearCookie: vi.fn() };
+    const req = { cookies: { pk_nonce: 'sent' }, ip: '203.0.113.7' };
+    const ctx = await createContextFactory({} as Db)({ req, res } as never);
+    ctx.setPasskeyNonceCookie('nonce');
+    ctx.setPasskeyNonceCookie(null);
+    return { ctx, set: res.cookie.mock.calls[0], cleared: res.clearCookie.mock.calls[0] };
+  };
+  afterAll(() => vi.unstubAllEnvs());
+
+  it('is httpOnly, strict, only for the API, as short-lived as its challenge and Secure in production', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const { ctx, set, cleared } = await run();
+    const options = { httpOnly: true, sameSite: 'strict', path: '/trpc', secure: true };
+    expect(set).toEqual(['pk_nonce', 'nonce', { ...options, maxAge: 5 * 60_000 }]);
+    expect(cleared).toEqual(['pk_nonce', options]);
+    expect(ctx.getPasskeyNonce()).toBe('sent');
+  });
+  it('is not Secure in development (plain http on localhost)', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    expect((await run()).set[2]).toMatchObject({ secure: false });
+  });
+});
