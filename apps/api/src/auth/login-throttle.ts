@@ -18,13 +18,15 @@ export class LoginThrottle {
     private readonly now: () => number = Date.now,
   ) {}
 
-  /** Throws TOO_MANY_REQUESTS when blocked; otherwise records the attempt and returns a callback for success. */
-  begin(ip: string, username: string): { succeeded(): void } {
+  /**
+   * Throws TOO_MANY_REQUESTS when blocked; otherwise records the attempt and returns a callback for success.
+   * A passkey attempt has no username (`null`) and counts only against the IP, so guessing the password of an account
+   * never blocks its passkeys from another address.
+   */
+  begin(ip: string, username: string | null): { succeeded(): void } {
     const t = this.now();
-    const keys: [string, number][] = [
-      ['ip:' + ipKey(ip), this.limits.perIp],
-      ['user:' + username.trim().toLowerCase(), this.limits.perAccount],
-    ];
+    const keys: [string, number][] = [['ip:' + ipKey(ip), this.limits.perIp]];
+    if (username !== null) keys.push(['user:' + username.trim().toLowerCase(), this.limits.perAccount]);
     let waitMs = 0;
     for (const [key, limit] of keys) {
       const recent = this.recent(key, t);
@@ -80,3 +82,6 @@ export function ipKey(ip: string): string {
 }
 
 export const loginThrottle = new LoginThrottle();
+
+/** Every request for passkey options writes a challenge row, so all of them count, also the successful ones. */
+export const passkeyOptionsThrottle = new LoginThrottle({ perIp: 30, perAccount: Infinity, windowMs: 15 * 60 * 1000 });
