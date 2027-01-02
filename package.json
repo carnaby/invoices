@@ -1,7 +1,7 @@
 {
   "name": "invoices",
   "private": true,
-  "engines": { "node": ">=22.12" },
+  "engines": { "node": ">=24" },
   "scripts": {
     "dev": "pnpm db:up && pnpm --parallel --filter @invoices/api --filter @invoices/web dev",
     "test": "nx run-many -t test",
