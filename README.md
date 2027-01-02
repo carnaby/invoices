@@ -34,7 +34,7 @@ tools/idoklad   jednorazový export dát z iDokladu (pozri tools/idoklad/README.
 
 ## Požiadavky
 
-- Node.js 22.12+
+- Node.js 24+
 - pnpm 10 (napr. `corepack enable && corepack prepare pnpm@10 --activate`)
 - Docker + Docker Compose (lokálne databázy, produkčné obrazy)
 

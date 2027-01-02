@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM node:22-bookworm-slim
+FROM node:24-bookworm-slim
 ENV NODE_ENV=production
 # Chrome for Testing runtime dependencies + fonts (Debian bookworm).
 # No chromium package here: apt's bookworm chromium (150.0.7871.46) crashes
